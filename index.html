@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>D13mon Cloudflare Edition</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <p class="eyebrow">Cloudflare-ready</p>
+      <h1>Launch secure infrastructure fast.</h1>
+      <p class="lead">Static hosting on Pages. Payments and email on Workers. Built to be deployed in minutes.</p>
+      <div class="cta-row">
+        <button id="checkout-button">Start subscription</button>
+        <a class="ghost" href="#contact">Talk to us</a>
+      </div>
+      <p class="note">Stripe Checkout + MailChannels powered worker endpoints.</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="panel-grid">
+      <article class="panel">
+        <h2>Pages</h2>
+        <p>Ship the static site and assets from the global CDN with zero config.</p>
+      </article>
+      <article class="panel">
+        <h2>Workers</h2>
+        <p>Serverless functions for payments, contact delivery, and future APIs.</p>
+      </article>
+      <article class="panel">
+        <h2>Resilience</h2>
+        <p>Edge runtime, caching, and sane fallbacks keep your site responsive.</p>
+      </article>
+    </section>
+
+    <section id="contact" class="contact">
+      <h2>Contact</h2>
+      <p>Drop a note and we'll relay it via MailChannels.</p>
+      <form id="contact-form">
+        <label for="name">Name</label>
+        <input id="name" name="name" required />
+
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" required />
+
+        <label for="message">Message</label>
+        <textarea id="message" name="message" required></textarea>
+
+        <button type="submit">Send</button>
+        <p id="contact-status" role="status"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>Built for Cloudflare Pages & Workers. Customize in <code>index.html</code>, deploy with <code>wrangler pages publish</code>.</p>
+    </div>
+  </footer>
+
+  <script>
+    const checkoutBtn = document.getElementById('checkout-button');
+    const contactForm = document.getElementById('contact-form');
+    const contactStatus = document.getElementById('contact-status');
+
+    checkoutBtn?.addEventListener('click', async () => {
+      checkoutBtn.disabled = true;
+      checkoutBtn.textContent = 'Redirecting…';
+      try {
+        const response = await fetch('/api/create-checkout-session', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            priceId: 'PRICE_ID_PLACEHOLDER',
+            successUrl: window.location.origin + '/?success=true',
+            cancelUrl: window.location.origin + '/?canceled=true'
+          })
+        });
+
+        if (!response.ok) throw new Error('Unable to start checkout');
+        const data = await response.json();
+        if (!data.url) throw new Error('Missing checkout URL');
+        window.location.href = data.url;
+      } catch (err) {
+        console.error(err);
+        checkoutBtn.textContent = 'Start subscription';
+        checkoutBtn.disabled = false;
+        alert('Checkout failed. Verify Stripe settings.');
+      }
+    });
+
+    contactForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      contactStatus.textContent = 'Sending…';
+      const formData = new FormData(contactForm);
+      const payload = Object.fromEntries(formData.entries());
+      try {
+        const response = await fetch('/api/send-contact-email', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        });
+        if (!response.ok) {
+          const { error } = await response.json().catch(() => ({}));
+          throw new Error(error || 'Unable to send message');
+        }
+        contactStatus.textContent = 'Message sent! Check your inbox.';
+        contactForm.reset();
+      } catch (err) {
+        console.error(err);
+        contactStatus.textContent = 'Send failed. Verify email settings.';
+      }
+    });
+  </script>
+</body>
+</html>
